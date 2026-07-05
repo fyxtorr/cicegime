@@ -1,0 +1,792 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="color-scheme" content="dark">
+    <title>Sana Özel Küçük Bir Dünya</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@1,500;1,600&family=Poppins:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
+        integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+    <style>
+        /* Global & AMOLED Siyahı Ayarları */
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Poppins', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+            -webkit-font-smoothing: antialiased;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            background-color: #000000;
+            color: #ffffff;
+            min-height: 100vh;
+            overflow-x: hidden;
+            position: relative;
+        }
+
+        /* 1. EKRAN: HEDİYE PAKETİ (KURDELELER) OVERLAY */
+        #giftOverlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            background-color: #000000;
+            z-index: 100;
+            transition: opacity 0.8s ease;
+        }
+
+        .ribbon-half {
+            position: absolute;
+            top: 0;
+            width: 50%;
+            height: 100%;
+            background-color: #000000;
+            transition: transform 1.2s cubic-bezier(0.77, 0, 0.175, 1);
+            display: flex;
+            align-items: center;
+        }
+
+        .ribbon-left {
+            left: 0;
+            justify-content: flex-end;
+        }
+
+        .ribbon-right {
+            right: 0;
+            justify-content: flex-start;
+        }
+
+        .red-stripe-v {
+            width: 42px;
+            height: 100%;
+            background: linear-gradient(90deg, #7f1d1d 0%, #ef4444 22%, #fca5a5 50%, #ef4444 78%, #7f1d1d 100%);
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.3);
+            position: relative;
+        }
+
+        .red-stripe-v::after {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 50%;
+            width: 3px;
+            height: 100%;
+            background: rgba(255, 255, 255, 0.4);
+            transform: translateX(-50%);
+            filter: blur(1.5px);
+        }
+
+        .red-stripe-h {
+            position: absolute;
+            top: 50%;
+            left: 0;
+            width: 100%;
+            height: 42px;
+            background: linear-gradient(180deg, #7f1d1d 0%, #ef4444 22%, #fca5a5 50%, #ef4444 78%, #7f1d1d 100%);
+            box-shadow: 0 0 25px rgba(239, 68, 68, 0.45), inset 0 0 18px rgba(0, 0, 0, 0.3);
+            transform: translateY(-50%);
+            z-index: 101;
+            pointer-events: none;
+            transition: transform 1.2s cubic-bezier(0.77, 0, 0.175, 1);
+        }
+
+        .red-stripe-h::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            top: 50%;
+            width: 100%;
+            height: 3px;
+            background: rgba(255, 255, 255, 0.4);
+            transform: translateY(-50%);
+            filter: blur(1.5px);
+        }
+
+        /* Ortadaki gerçekçi kurdele fiyonku */
+        .ribbon-bow {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            width: min(46vw, 170px);
+            height: min(37vw, 136px);
+            transform: translate(-50%, -50%);
+            z-index: 103;
+            pointer-events: none;
+            filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.65));
+            transition: transform 1s cubic-bezier(0.77, 0, 0.175, 1), opacity 0.9s ease;
+        }
+
+        .ribbon-bow svg {
+            width: 100%;
+            height: 100%;
+            overflow: visible;
+        }
+
+        .scroll-hint {
+            position: absolute;
+            bottom: 8%;
+            left: 50%;
+            transform: translateX(-50%);
+            color: #888888;
+            font-size: 0.9rem;
+            letter-spacing: 2px;
+            text-align: center;
+            z-index: 105;
+            animation: pulse 2s infinite;
+            pointer-events: none;
+        }
+
+        .scroll-hint span {
+            display: block;
+            font-size: 1.2rem;
+            margin-top: 5px;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 0.4; transform: translate(-50%, 0); }
+            50% { opacity: 1; transform: translate(-50%, -10px); }
+        }
+
+        /* 2. EKRAN: ANA İÇERİK (SAYAÇ VE ŞİFRE) */
+        .main-content {
+            max-width: 450px;
+            margin: 0 auto;
+            padding: 60px 20px;
+            text-align: center;
+            opacity: 0;
+            transition: opacity 1s ease;
+        }
+
+        .visible-content {
+            opacity: 1;
+        }
+
+        .title-text {
+            font-size: 1.2rem;
+            color: #a855f7;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 25px;
+            font-weight: 600;
+        }
+
+        .counter-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 26px;
+        }
+
+        .counter-box {
+            background: linear-gradient(160deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+            border: 1px solid rgba(255, 255, 255, 0.07);
+            border-radius: 12px;
+            padding: 15px 5px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 4px 12px rgba(0, 0, 0, 0.25);
+        }
+
+        .counter-num {
+            font-size: 1.6rem;
+            font-weight: 700;
+            color: #ffffff;
+            display: block;
+            font-variant-numeric: tabular-nums;
+        }
+
+        .counter-label {
+            font-size: 0.7rem;
+            color: #666666;
+            text-transform: uppercase;
+            margin-top: 4px;
+            display: block;
+            letter-spacing: 0.5px;
+        }
+
+        /* Sayacın altındaki özel not */
+        .together-line {
+            font-family: 'Playfair Display', 'Segoe UI', serif;
+            font-style: italic;
+            font-weight: 500;
+            font-size: 1.05rem;
+            line-height: 1.7;
+            text-align: center;
+            max-width: 340px;
+            margin: 0 auto 34px;
+            padding: 0 8px;
+            background: linear-gradient(90deg, #f9a8d4, #c084fc 50%, #f9a8d4);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .secret-input-zone {
+            margin-top: 0;
+            padding: 20px;
+            background: rgba(255, 255, 255, 0.01);
+            border-radius: 16px;
+            border: 1px solid rgba(255, 255, 255, 0.03);
+        }
+
+        .input-label {
+            color: #555555;
+            font-size: 0.85rem;
+            margin-bottom: 15px;
+            display: block;
+        }
+
+        .code-input {
+            background: transparent;
+            border: none;
+            border-bottom: 2px solid #222222;
+            color: #ffffff;
+            font-size: 2rem;
+            text-align: center;
+            width: 120px;
+            letter-spacing: 8px;
+            padding: 5px;
+            outline: none;
+            transition: border-color 0.3s, text-shadow 0.3s;
+        }
+
+        .code-input:focus {
+            border-color: #a855f7;
+            text-shadow: 0 0 12px rgba(168, 85, 247, 0.6);
+        }
+
+        /* 3. EKRAN: BÜYÜYEN KALP GEÇİŞİ */
+        #heartReveal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 300;
+            pointer-events: none;
+        }
+
+        .heart-shape {
+            width: 46vmin;
+            max-width: 220px;
+            height: auto;
+            transform: scale(0);
+            transition: transform 1.3s cubic-bezier(0.34, 1.56, 0.64, 1);
+            filter: drop-shadow(0 0 40px rgba(255, 255, 255, 0.9)) drop-shadow(0 0 90px rgba(255, 255, 255, 0.5));
+        }
+
+        #flashbang {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100vh;
+            background-color: #ffffff;
+            z-index: 400;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.8s ease;
+        }
+
+        /* 4. EKRAN: BÜYÜK SÜRPRİZ */
+        #grandReveal {
+            display: none;
+            opacity: 0;
+            transition: opacity 1.5s ease;
+            margin-top: 40px;
+            text-align: left;
+        }
+
+        .reveal-card {
+            background: linear-gradient(145deg, rgba(255, 255, 255, 0.02) 0%, rgba(168, 85, 247, 0.03) 100%);
+            border: 1px solid rgba(168, 85, 247, 0.15);
+            border-radius: 20px;
+            padding: 30px 20px;
+            margin-bottom: 30px;
+            position: relative;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .heart-glow {
+            font-size: 3rem;
+            text-align: center;
+            margin-bottom: 15px;
+            filter: drop-shadow(0 0 15px rgba(239, 68, 68, 0.6));
+            animation: beat 1.2s infinite;
+        }
+
+        @keyframes beat {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.12); }
+        }
+
+        .reveal-title {
+            font-family: 'Playfair Display', serif;
+            font-size: 1.4rem;
+            font-weight: 600;
+            text-align: center;
+            margin-bottom: 25px;
+            background: linear-gradient(45deg, #ffffff, #c084fc);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .memory-row {
+            margin-bottom: 20px;
+            border-left: 2px solid rgba(168, 85, 247, 0.4);
+            padding-left: 15px;
+        }
+
+        .memory-row h4 {
+            font-size: 1rem;
+            color: #c084fc;
+            margin-bottom: 5px;
+        }
+
+        .memory-row p {
+            font-size: 0.85rem;
+            color: #999999;
+            line-height: 1.5;
+        }
+
+        .distance-section {
+            margin-top: 25px;
+        }
+
+        .distance-hero {
+            display: flex;
+            align-items: baseline;
+            justify-content: center;
+            gap: 8px;
+        }
+
+        .distance-num {
+            font-size: 2.6rem;
+            font-weight: 800;
+            font-variant-numeric: tabular-nums;
+            background: linear-gradient(45deg, #ffffff, #ef4444);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .distance-unit {
+            font-size: 1.1rem;
+            font-weight: 700;
+            color: #ef4444;
+            letter-spacing: 1px;
+        }
+
+        .distance-caption {
+            text-align: center;
+            font-size: 0.75rem;
+            color: #666666;
+            text-transform: uppercase;
+            letter-spacing: 1.5px;
+            margin-bottom: 18px;
+        }
+
+        .map-box {
+            width: 100%;
+            height: 260px;
+            border-radius: 18px;
+            overflow: hidden;
+            border: 1px solid rgba(168, 85, 247, 0.15);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            background: #0a0a0a;
+            margin-bottom: 28px;
+        }
+
+        .map-box .leaflet-container {
+            background: #0a0a0a;
+            font-family: 'Poppins', sans-serif;
+        }
+
+        .map-box .leaflet-control-attribution {
+            background: rgba(0, 0, 0, 0.65) !important;
+            color: #777777 !important;
+            font-size: 9px !important;
+        }
+
+        .map-box .leaflet-control-attribution a {
+            color: #999999 !important;
+        }
+
+        .map-box .leaflet-control-zoom a {
+            background-color: #111111 !important;
+            color: #eeeeee !important;
+            border-color: rgba(255, 255, 255, 0.1) !important;
+        }
+
+        .map-box .route-line {
+            stroke-dasharray: 10 8;
+            animation: dashFlow 1.1s linear infinite;
+        }
+
+        @keyframes dashFlow {
+            to { stroke-dashoffset: -18; }
+        }
+
+        .map-pin {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            position: relative;
+        }
+
+        .map-pin::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            border-radius: 50%;
+            background: inherit;
+            box-shadow: 0 0 10px currentColor;
+        }
+
+        .map-pin::after {
+            content: '';
+            position: absolute;
+            inset: -8px;
+            border-radius: 50%;
+            border: 2px solid currentColor;
+            animation: pinPulse 1.8s ease-out infinite;
+        }
+
+        @keyframes pinPulse {
+            0% { transform: scale(0.6); opacity: 0.8; }
+            100% { transform: scale(1.8); opacity: 0; }
+        }
+
+        .map-tooltip.leaflet-tooltip {
+            background: rgba(10, 10, 10, 0.9) !important;
+            border: 1px solid rgba(168, 85, 247, 0.35) !important;
+            color: #ffffff !important;
+            font-size: 0.7rem !important;
+            font-weight: 600;
+            padding: 4px 9px !important;
+            border-radius: 8px !important;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.4) !important;
+        }
+
+        .map-tooltip::before {
+            display: none !important;
+        }
+
+        .scroll-space {
+            height: 120vh;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="giftOverlay">
+        <div class="ribbon-half ribbon-left">
+            <div class="red-stripe-v"></div>
+        </div>
+        <div class="ribbon-half ribbon-right">
+            <div class="red-stripe-v"></div>
+        </div>
+        <div class="red-stripe-h" id="horizStripe"></div>
+
+        <div class="ribbon-bow" id="ribbonBow">
+            <svg viewBox="0 0 200 160" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+                <defs>
+                    <linearGradient id="bowLight" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#fca5a5"/>
+                        <stop offset="45%" stop-color="#ef4444"/>
+                        <stop offset="100%" stop-color="#991b1b"/>
+                    </linearGradient>
+                    <linearGradient id="bowDark" x1="0%" y1="0%" x2="100%" y2="100%">
+                        <stop offset="0%" stop-color="#ef4444"/>
+                        <stop offset="100%" stop-color="#7f1d1d"/>
+                    </linearGradient>
+                </defs>
+                <polygon points="90,92 110,92 118,152 100,136 82,152" fill="url(#bowDark)" stroke="#5b1414" stroke-width="1"/>
+                <path d="M100,80 C72,42 24,36 8,64 C-4,88 16,110 54,105 C78,102 96,90 100,80 Z" fill="url(#bowLight)" stroke="#5b1414" stroke-width="1.5" stroke-linejoin="round"/>
+                <path d="M100,80 C128,42 176,36 192,64 C204,88 184,110 146,105 C122,102 104,90 100,80 Z" fill="url(#bowLight)" stroke="#5b1414" stroke-width="1.5" stroke-linejoin="round"/>
+                <rect x="78" y="62" width="44" height="36" rx="8" transform="rotate(45 100 80)" fill="url(#bowDark)" stroke="#5b1414" stroke-width="1.5"/>
+            </svg>
+        </div>
+
+        <div class="scroll-hint">
+            HEDİYENİ AÇMAK İÇİN AŞAĞI KAYDIR
+            <span>▼</span>
+        </div>
+    </div>
+
+    <div id="heartReveal">
+        <svg id="heartShape" class="heart-shape" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <path d="M50,90 C20,65 5,45 5,28 C5,12 18,5 32,8 C42,10 48,18 50,28 C52,18 58,10 68,8 C82,5 95,12 95,28 C95,45 80,65 50,90 Z" fill="#ffffff"/>
+        </svg>
+    </div>
+
+    <div id="flashbang"></div>
+
+    <div class="main-content" id="mainContent">
+        <p class="title-text">Seninle Tanıştığımız Günden Yana Geçen Süre:</p>
+        
+        <div class="counter-grid">
+            <div class="counter-box">
+                <span class="counter-num" id="d-val">00</span>
+                <span class="counter-label">Gün</span>
+            </div>
+            <div class="counter-box">
+                <span class="counter-num" id="h-val">00</span>
+                <span class="counter-label">Saat</span>
+            </div>
+            <div class="counter-box">
+                <span class="counter-num" id="m-val">00</span>
+                <span class="counter-label">Dk</span>
+            </div>
+            <div class="counter-box">
+                <span class="counter-num" id="s-val">00</span>
+                <span class="counter-label">Sn</span>
+            </div>
+        </div>
+
+        <p class="together-line">Beraber Geçirdiğimiz Her Saniye Senin Bana Verebileceğin En İyi Hediyeydi</p>
+
+        <div class="secret-input-zone" id="inputZone">
+            <span class="input-label">Devam etmek için sihirli sayıları gir...</span>
+            <input type="tel" class="code-input" id="secureCode" maxlength="3" pattern="[0-9]*" inputmode="numeric" placeholder="•••" autocomplete="off">
+        </div>
+
+        <div id="grandReveal">
+            <div class="reveal-card">
+                <div class="heart-glow">❤️</div>
+                <h3 class="reveal-title">Gördüğüne Çok Sevineceğin O An... 🎉</h3>
+                
+                <div class="memory-row">
+                    <h4>🎬 Ortak Dünyamız</h4>
+                    <p>Gece geç saatlerde aynı anda başlatıp izlediğimiz o heyecan dolu animeler, favori sahnelerimiz ve karakterlerimiz...</p>
+                </div>
+
+                <div class="memory-row">
+                    <h4>🎮 Dijital Dünyalar</h4>
+                    <p>Mesafe tanımadan, oyun sunucularında yan yana saatlerce koştuğumuz, seslide güldüğümüz tüm o güzel anılar.</p>
+                </div>
+
+                <div class="distance-section">
+                    <div class="distance-hero">
+                        <span class="distance-num" id="km-val">0</span>
+                        <span class="distance-unit">KM</span>
+                    </div>
+                    <p class="distance-caption">Aramızdaki Mesafe</p>
+
+                    <div class="map-box" id="loveMap"></div>
+
+                    <p class="together-line">Aramızdaki Mesafeler İsterse Binlerce Kilometre Olsun Fakat Kalbim Daima Seni Yanımda Hissetmeye Devam Edecek</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="scroll-space" id="spaceArea"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
+        integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+    <script>
+        // 1. ZAMAN SAYACI KODLARI (26 Ocak 2026 00:21)
+        const targetDate = new Date(2026, 0, 26, 0, 21, 0);
+
+        function runLiveCounter() {
+            const now = new Date();
+            const diff = now - targetDate;
+            if (diff < 0) return;
+
+            const days = Math.floor(diff / (1000 * 60 * 60 * 24));
+            const hours = Math.floor((diff % (1000 * 60 * 60 * 24)) / (1000 * 60 * 60));
+            const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+            const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+            document.getElementById('d-val').innerText = days.toString().padStart(2, '0');
+            document.getElementById('h-val').innerText = hours.toString().padStart(2, '0');
+            document.getElementById('m-val').innerText = minutes.toString().padStart(2, '0');
+            document.getElementById('s-val').innerText = seconds.toString().padStart(2, '0');
+        }
+        runLiveCounter();
+        setInterval(runLiveCounter, 1000);
+
+        // 1.5 MESAFE HARİTASI (grandReveal görünür olduğu an çağrılır, gizliyken kurulmaz)
+        function initLoveMap() {
+            const pointA = { lat: 40.2560065, lng: 29.0114593, label: 'Yunuseli, Osmangazi · Bursa' };
+            const pointB = { lat: 40.7042886, lng: 29.8439109, label: 'Çiftlik, Gölcük · Kocaeli' };
+
+            function haversineKm(a, b) {
+                const R = 6371;
+                const toRad = (deg) => deg * Math.PI / 180;
+                const dLat = toRad(b.lat - a.lat);
+                const dLng = toRad(b.lng - a.lng);
+                const x = Math.sin(dLat / 2) ** 2 +
+                          Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLng / 2) ** 2;
+                return R * 2 * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x));
+            }
+
+            // Km sayısını yukarı sayarak göster (haritada çizilen rotayla birebir aynı mesafe olacak şekilde)
+            const kmEl = document.getElementById('km-val');
+            function animateKm(targetKm) {
+                if (!kmEl) return;
+                let shown = 0;
+                const step = Math.max(1, Math.round(targetKm / 40));
+                const countUp = setInterval(() => {
+                    shown += step;
+                    if (shown >= targetKm) {
+                        shown = targetKm;
+                        clearInterval(countUp);
+                    }
+                    kmEl.textContent = shown;
+                }, 20);
+            }
+
+            const mapEl = document.getElementById('loveMap');
+            if (!mapEl || typeof L === 'undefined') {
+                animateKm(Math.round(haversineKm(pointA, pointB)));
+                return;
+            }
+
+            const loveMap = L.map('loveMap', {
+                zoomControl: true,
+                scrollWheelZoom: false
+            });
+            window.loveMapInstance = loveMap;
+
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                subdomains: 'abcd',
+                maxZoom: 19,
+                attribution: '&copy; OpenStreetMap &copy; CARTO'
+            }).addTo(loveMap);
+
+            function pinIcon(color) {
+                return L.divIcon({
+                    className: '',
+                    html: `<div class="map-pin" style="background:${color}; color:${color};"></div>`,
+                    iconSize: [16, 16],
+                    iconAnchor: [8, 8]
+                });
+            }
+
+            L.marker([pointA.lat, pointA.lng], { icon: pinIcon('#c084fc') })
+                .addTo(loveMap)
+                .bindTooltip(pointA.label, { permanent: true, direction: 'top', className: 'map-tooltip', offset: [0, -10] });
+
+            L.marker([pointB.lat, pointB.lng], { icon: pinIcon('#c084fc') })
+                .addTo(loveMap)
+                .bindTooltip(pointB.label, { permanent: true, direction: 'top', className: 'map-tooltip', offset: [0, -10] });
+
+            const bounds = L.latLngBounds([[pointA.lat, pointA.lng], [pointB.lat, pointB.lng]]);
+            loveMap.fitBounds(bounds, { padding: [48, 58] });
+
+            function drawStraightRoute() {
+                L.polyline([[pointA.lat, pointA.lng], [pointB.lat, pointB.lng]], {
+                    color: '#ef4444',
+                    weight: 4,
+                    opacity: 0.85,
+                    className: 'route-line'
+                }).addTo(loveMap);
+                animateKm(Math.round(haversineKm(pointA, pointB)));
+            }
+
+            // Gerçek karayolu rotasını dene (OSRM açık demo sunucusu); olmazsa düz çizgiye düş
+            fetch(`https://router.project-osrm.org/route/v1/driving/${pointA.lng},${pointA.lat};${pointB.lng},${pointB.lat}?overview=full&geometries=geojson`)
+                .then((res) => (res.ok ? res.json() : Promise.reject()))
+                .then((data) => {
+                    const route = data && data.routes && data.routes[0];
+                    const coords = route && route.geometry && route.geometry.coordinates;
+                    if (!coords || !coords.length) throw new Error('no route');
+                    const latlngs = coords.map((c) => [c[1], c[0]]);
+                    const routeLine = L.polyline(latlngs, {
+                        color: '#ef4444',
+                        weight: 4,
+                        opacity: 0.85,
+                        className: 'route-line'
+                    }).addTo(loveMap);
+                    loveMap.fitBounds(routeLine.getBounds(), { padding: [40, 50] });
+                    animateKm(Math.round(route.distance / 1000));
+                })
+                .catch(() => drawStraightRoute());
+        }
+
+        // 2. SCROLL İLE KURDELE AÇMA
+        let giftOpened = false;
+        window.addEventListener('scroll', () => {
+            if (giftOpened) return;
+            const scrollY = window.scrollY;
+
+            if (scrollY > 30) {
+                giftOpened = true;
+                document.querySelector('.ribbon-left').style.transform = 'translateX(-100%)';
+                document.querySelector('.ribbon-right').style.transform = 'translateX(100%)';
+                document.getElementById('horizStripe').style.transform = 'translateY(-50%) scaleY(0)';
+
+                // Fiyonk, kurdele açılırken küçülüp dönerek kaybolsun
+                const bow = document.getElementById('ribbonBow');
+                bow.style.transform = 'translate(-50%, -50%) scale(0.3) rotate(25deg)';
+                bow.style.opacity = '0';
+
+                document.getElementById('giftOverlay').style.opacity = '0';
+                
+                setTimeout(() => {
+                    document.getElementById('giftOverlay').style.display = 'none';
+                    document.getElementById('mainContent').classList.add('visible-content');
+                    window.scrollTo({ top: 0, behavior: 'smooth' });
+                    document.getElementById('spaceArea').style.height = '40px';
+                }, 1000);
+            }
+        });
+
+        // 3. KALP BÜYÜME GEÇİŞİ (321 Tetikleyicisi)
+        const codeInput = document.getElementById('secureCode');
+        codeInput.addEventListener('input', (e) => {
+            if (e.target.value === '321') {
+                codeInput.blur();
+
+                // Girdi kutusunu gizle
+                document.getElementById('inputZone').style.display = 'none';
+
+                const heartReveal = document.getElementById('heartReveal');
+                const heartShape = document.getElementById('heartShape');
+                const flash = document.getElementById('flashbang');
+                const grandReveal = document.getElementById('grandReveal');
+
+                // Beyaz kalbi ortada göster ve büyütmeye başla
+                heartReveal.style.display = 'flex';
+                requestAnimationFrame(() => {
+                    heartShape.style.transform = 'scale(1)';
+                });
+
+                // Kalp büyürken ekran yavaşça beyaza dönsün
+                setTimeout(() => {
+                    flash.style.opacity = '1';
+                }, 900);
+
+                // Ekran tamamen beyazlayınca kalbi gizle ve sürprizi hazırla
+                setTimeout(() => {
+                    heartReveal.style.display = 'none';
+                    heartShape.style.transform = 'scale(0)';
+                    grandReveal.style.display = 'block';
+                    initLoveMap(); // Kutu artık görünür, haritayı şimdi kur
+
+                    setTimeout(() => {
+                        grandReveal.style.opacity = '1';
+                        flash.style.opacity = '0'; // Beyazlık kaybolur
+                        if (window.loveMapInstance) {
+                            window.loveMapInstance.invalidateSize(); // Boyutu tazele
+                        }
+                    }, 100);
+                }, 1700);
+            }
+        });
+    </script>
+</body>
+</html>
